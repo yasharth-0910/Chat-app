@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  name           String?
+  avatarUrl      String?
+  hashedPassword String?
+  createdAt      DateTime  @default(now())
+  
+  messages       Message[]
+  chatMembers    ChatMember[]
+  readReceipts   ReadReceipt[]
+}
+
+model Chat {
+  id        String     @id @default(uuid())
+  type      String     // 'dm', 'group', 'channel'
+  title     String?
+  metadata  Json?
+  createdAt DateTime   @default(now())
+  
+  messages  Message[]
+  members   ChatMember[]
+}
+
+model ChatMember {
+  chatId    String
+  userId    String
+  role      String    @default("member")
+  joinedAt  DateTime  @default(now())
+  
+  chat      Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@id([chatId, userId])
+}
+
+model Message {
+  id          BigInt    @id @default(autoincrement())
+  chatId      String
+  senderId    String
+  body        String?
+  attachments Json?
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+  editedAt    DateTime?
+  replyTo     BigInt?
+  
+  chat        Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender      User      @relation(fields: [senderId], references: [id])
+  receipts    ReadReceipt[]
+  
+  @@index([chatId, createdAt])
+}
+
+model ReadReceipt {
+  messageId BigInt
+  userId    String
+  readAt    DateTime  @default(now())
+  
+  message   Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@id([messageId, userId])
+}
